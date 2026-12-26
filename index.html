@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e3a34" />
+  <meta name="description" content="StammbaumApp – Offline-fähige PWA für Stammbaum, Quellenkritik, Patchwork-Familien und Familienchronik." />
+  <title>StammbaumApp – Stammbaum & Familienchronik</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="StammbaumApp Logo" />
+        <div>
+          <span class="brand-title">StammbaumApp</span>
+          <span class="brand-sub">PWA · Offline-fähig</span>
+        </div>
+      </div>
+
+      <div class="nav-group-label">Übersicht & Forschung</div>
+      <button class="nav-btn active" data-view="dashboard">📊 Forschungs-Dashboard</button>
+      <button class="nav-btn" data-view="persons">👥 Personen & Suche <span class="badge" id="nav-count-persons">0</span></button>
+      <button class="nav-btn" data-view="sources">📚 Quellen & Medien <span class="badge" id="nav-count-sources">0</span></button>
+
+      <div class="nav-group-label">Ansichten</div>
+      <button class="nav-btn" data-view="tree">🌳 Stammbaum</button>
+      <button class="nav-btn" data-view="bowtie">⏳ Sanduhr-Ansicht</button>
+      <button class="nav-btn" data-view="path">🔗 „Wie sind wir verwandt?“</button>
+      <button class="nav-btn" data-view="timeline">📅 Zeitleiste</button>
+
+      <div class="nav-group-label">Werkzeuge & Pflege</div>
+      <button class="nav-btn" data-view="duplicates">🧩 Duplikate & Zusammenführen</button>
+      <button class="nav-btn" data-view="moderation">🛡️ Änderungsvorschlag <span class="badge" id="nav-count-props">0</span></button>
+      <button class="nav-btn" data-view="importexport">💾 GEDCOM / CSV / JSON / Druck</button>
+      <button class="nav-btn" data-view="githubsync">☁️ GitHub-Sync</button>
+
+      <div class="sidebar-footer">
+        Daten werden lokal im Browser gespeichert (LocalStorage). Kein Server nötig.
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menü">☰</button>
+        <div class="topbar-title" id="topbarTitle">Forschungs-Dashboard</div>
+
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="globalSearch" placeholder="Person, Ort, Beruf suchen…" />
+        </div>
+
+        <div class="topbar-actions">
+          <select id="roleSelect" class="role-select" title="Aktive Benutzerrolle (Simulation)">
+            <option value="admin">Rolle: Admin</option>
+            <option value="editor">Rolle: Bearbeiter</option>
+            <option value="guest">Rolle: Gast</option>
+          </select>
+          <button class="privacy-toggle" id="privacyToggle" title="Daten lebender Personen verbergen (Namen bleiben sichtbar)">
+            🔒 Lebendschutz: <span id="privacyLabel">AUS</span>
+          </button>
+          <button class="btn btn-primary btn-sm no-print" id="btnAddPersonTop">+ Person</button>
+        </div>
+      </header>
+
+      <main class="content" id="viewContainer"></main>
+    </div>
+  </div>
+
+  <!-- Modal Root -->
+  <div id="modalRoot"></div>
+  <div id="toastRoot"></div>
+
+  <script src="./data.js"></script>
+  <script src="./githubSync.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "StammbaumApp – Stammbaum & Familienchronik",
+  "short_name": "StammbaumApp",
+  "description": "Offline-fähige PWA für Familienforschung, Quellenkritik, Patchwork-Beziehungen und Familienchroniken.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f3ee",
+  "theme_color": "#1e3a34",
+  "orientation": "any",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

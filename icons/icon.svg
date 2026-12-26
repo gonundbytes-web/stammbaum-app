@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="108" fill="#1e3a34"/>
+  <circle cx="256" cy="256" r="200" fill="none" stroke="#c8a96e" stroke-width="6" opacity="0.35"/>
+  <!-- Tree / lineage lines -->
+  <g stroke="#e8dcc4" stroke-width="14" stroke-linecap="round" fill="none">
+    <path d="M256 392 V264"/>
+    <path d="M256 264 L168 184"/>
+    <path d="M256 264 L344 184"/>
+    <path d="M168 184 L120 120"/>
+    <path d="M168 184 L216 120"/>
+    <path d="M344 184 L296 120"/>
+    <path d="M344 184 L392 120"/>
+  </g>
+  <!-- Nodes -->
+  <circle cx="256" cy="392" r="26" fill="#c8a96e"/>
+  <circle cx="256" cy="264" r="22" fill="#e8dcc4"/>
+  <circle cx="168" cy="184" r="20" fill="#e8dcc4"/>
+  <circle cx="344" cy="184" r="20" fill="#e8dcc4"/>
+  <circle cx="120" cy="120" r="16" fill="#c8a96e"/>
+  <circle cx="216" cy="120" r="16" fill="#c8a96e"/>
+  <circle cx="296" cy="120" r="16" fill="#c8a96e"/>
+  <circle cx="392" cy="120" r="16" fill="#c8a96e"/>
+</svg>

@@ -10,9 +10,10 @@
   let currentRole = 'admin'; // admin | editor | guest
   let focusPersonId = state.persons.find(p => p.id === 'p5')?.id || state.persons[0]?.id || null;
   let treeMode = 'horizontal'; // horizontal | vertical | fan
-  let showChildrenInTree = false;
+  let showDescendantsInTree = false; // Nachkommentafel-Switch
   let showSiblingsInTree = false;
   let showSpousesInTree = false;
+  let timelineSelectedIds = null; // null = alle angehakt
   let searchQuery = '';
   let sourceFilterType = 'alle';
 
@@ -420,7 +421,7 @@
       case 'tree': container.innerHTML = renderTree(); bindTree(); break;
       case 'bowtie': container.innerHTML = renderBowtie(); bindBowtie(); break;
       case 'path': container.innerHTML = renderPathFinder(); bindPathFinder(); break;
-      case 'timeline': container.innerHTML = renderTimeline(); break;
+      case 'timeline': container.innerHTML = renderTimeline(); bindTimeline(); break;
       case 'duplicates': container.innerHTML = renderDuplicates(); bindDuplicates(); break;
       case 'moderation': container.innerHTML = renderModeration(); bindModeration(); break;
       case 'importexport': container.innerHTML = renderImportExport(); bindImportExport(); break;
@@ -825,7 +826,31 @@
     };
   }
 
-  // ---- 4. Tree View (Punkte 3, 4 & 5: vollständiger Geburtsname, Fokus per Klick, Kinder & Geschwister IM Diagramm) ----
+  function renderRingIconSVG(cx, cy, r = 6.5) {
+    return `
+      <g transform="translate(${cx}, ${cy})" fill="none" stroke="#9f2d2d" stroke-width="1.8">
+        <circle cx="${-r * 0.52}" cy="0" r="${r}" />
+        <circle cx="${r * 0.52}" cy="0" r="${r}" />
+      </g>
+    `;
+  }
+
+  function renderTreeWatermarkSVG() {
+    return `
+      <svg class="tree-watermark-svg" viewBox="0 0 600 500" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M300 470 C295 390, 298 330, 286 270 L316 270 C306 330, 312 390, 322 470 Z" fill="#1e3a34"/>
+        <path d="M300 320 C245 295, 195 295, 130 315 C180 270, 235 268, 295 292 Z" fill="#1e3a34"/>
+        <path d="M305 310 C360 280, 415 278, 475 302 C425 258, 370 256, 310 285 Z" fill="#1e3a34"/>
+        <circle cx="300" cy="180" r="128" fill="#2d5a4c"/>
+        <circle cx="195" cy="220" r="96" fill="#2d5a4c"/>
+        <circle cx="405" cy="220" r="96" fill="#2d5a4c"/>
+        <circle cx="245" cy="115" r="88" fill="#3a6e5d"/>
+        <circle cx="360" cy="120" r="84" fill="#3a6e5d"/>
+      </svg>
+    `;
+  }
+
+    // ---- 4. Tree View (Punkte 3, 4 & 5: vollständiger Geburtsname, Fokus per Klick, Kinder & Geschwister IM Diagramm) ----
   function renderTree() {
     const focusOptions = state.persons.map(p =>
       `<option value="${p.id}" ${p.id === focusPersonId ? 'selected' : ''}>${esc(displayName(p))}</option>`
@@ -834,27 +859,37 @@
     let svgContent = '';
     if (treeMode === 'fan') {
       svgContent = buildFanChartSVG(focusPersonId);
+    } else if (showDescendantsInTree) {
+      svgContent = buildDescendantsSVG(focusPersonId, treeMode === 'vertical');
     } else {
       svgContent = buildHierarchySVG(focusPersonId, treeMode === 'vertical');
     }
 
     return `
-      <div class="card">
+      <div class="card tree-print-card">
         <div class="card-header">
-          <h2 class="card-title">Stammbaum</h2>
+          <h2 class="card-title">${showDescendantsInTree ? 'Nachkommentafel' : 'Stammbaum'}</h2>
           <div class="toolbar" style="margin:0;">
             <select id="treeFocusSelect" title="Fokus-Person">${focusOptions}</select>
             <button class="btn btn-sm ${treeMode === 'horizontal' ? 'btn-primary' : ''}" data-tmode="horizontal">Horizontal</button>
             <button class="btn btn-sm ${treeMode === 'vertical' ? 'btn-primary' : ''}" data-tmode="vertical">Vertikal</button>
             <button class="btn btn-sm ${treeMode === 'fan' ? 'btn-primary' : ''}" data-tmode="fan">Fächerdiagramm</button>
-            <label class="toggle-pill"><input type="checkbox" id="toggleShowChildren" ${showChildrenInTree ? 'checked' : ''} /> Kinder einblenden</label>
+            <label class="switch-control" title="Wechselt zwischen Ahnentafel und Nachkommentafel">
+              <input type="checkbox" id="toggleDescendants" ${showDescendantsInTree ? 'checked' : ''} />
+              <span class="switch-track"></span>
+              <span>Nachkommentafel</span>
+            </label>
             <label class="toggle-pill"><input type="checkbox" id="toggleShowSiblings" ${showSiblingsInTree ? 'checked' : ''} /> Geschwister einblenden</label>
             <label class="toggle-pill"><input type="checkbox" id="toggleShowSpouses" ${showSpousesInTree ? 'checked' : ''} /> Ehepartner einblenden</label>
             <button class="btn btn-sm" onclick="window.print()">🖨️ Drucken / Poster</button>
           </div>
         </div>
-        <div class="tree-viewport">${svgContent}</div>
-        <p style="font-size:12px;color:var(--text-muted);margin-top:8px;">
+        <div class="tree-print-header"><h1>Stammbaum</h1></div>
+        <div class="tree-viewport">
+          ${renderTreeWatermarkSVG()}
+          ${svgContent}
+        </div>
+        <p class="tree-print-hint" style="font-size:12px;color:var(--text-muted);margin-top:8px;">
           Tipp: Klicke auf ein anderes Personenkästchen, um diese Person auszuwählen. Klicke auf die <strong>bereits ausgewählte (grüne) Person</strong>, um sie zu bearbeiten.
         </p>
       </div>
@@ -924,8 +959,8 @@
 
     if (!isVertical && siblings.length > 0) sibPadTop = siblings.length * (nodeH + 14) + 24;
     if (isVertical && siblings.length > 0) sibPadLeft = siblings.length * (nodeW + 18) + 24;
-    if (!isVertical && spouses.length > 0) spPadRight = nodeW + 96;
-    if (isVertical && spouses.length > 0) spPadTop = spouses.length * (nodeH + 18) + 56;
+    let spPadBottom = 0;
+    if (spouses.length > 0) spPadBottom = spouses.length * (nodeH + 26) + 56;
     if (!isVertical && children.length > 0) chPadLeft = nodeW + 76;
     if (isVertical && children.length > 0) chPadBottom = nodeH + 74;
 
@@ -933,7 +968,7 @@
     const offsetY = Math.max(36, sibPadTop, spPadTop);
 
     const totalW = ancSpan + offsetX + spPadRight + 50;
-    const totalH = ancHeight + offsetY + chPadBottom + 50;
+    const totalH = ancHeight + offsetY + chPadBottom + spPadBottom + 50;
 
     const nodes = [];
     const lines = [];
@@ -1013,28 +1048,16 @@
       }
     }
 
-    // Ehepartner: horizontal RECHTS von ausgewählter Person, vertikal OBERHALB ausgewählter Person
-    // Linie unterscheidet sich klar von Verwandtschaft (solid grau/grün) und Geschwistern (gestrichelt gold)
+    // Ehepartner: in horizontaler UND vertikaler Ansicht UNTERHALB der ausgewählten Person mit Ehering-Symbol
     if (rootNode && spouses.length > 0) {
-      if (!isVertical) {
-        const spanH = spouses.length * (nodeH + 14);
-        const startY = rootNode.y + nodeH / 2 - spanH / 2;
-        spouses.forEach((sp, i) => {
-          const sx = rootNode.x + nodeW + 76;
-          const sy = startY + i * (nodeH + 14);
-          lines.push(`<path d="M${rootNode.x + nodeW} ${rootNode.y + nodeH/2} H${sx}" fill="none" stroke="#9f2d2d" stroke-width="2.2" stroke-dasharray="8,4,2,4"/>`);
-          lines.push(`<circle cx="${(rootNode.x + nodeW + sx)/2}" cy="${rootNode.y + nodeH/2}" r="4" fill="#fff" stroke="#9f2d2d" stroke-width="1.8"/>`);
-          extraNodes.push({ p: sp, x: sx, y: sy, roleTag: 'Ehepartner' });
-        });
-      } else {
-        spouses.forEach((sp, i) => {
-          const sx = rootNode.x;
-          const sy = rootNode.y - (i + 1) * (nodeH + 22) - 24;
-          lines.push(`<path d="M${rootNode.x + nodeW/2} ${rootNode.y} V${sy + nodeH}" fill="none" stroke="#9f2d2d" stroke-width="2.2" stroke-dasharray="8,4,2,4"/>`);
-          lines.push(`<circle cx="${rootNode.x + nodeW/2}" cy="${(rootNode.y + sy + nodeH)/2}" r="4" fill="#fff" stroke="#9f2d2d" stroke-width="1.8"/>`);
-          extraNodes.push({ p: sp, x: sx, y: sy, roleTag: 'Ehepartner' });
-        });
-      }
+      spouses.forEach((sp, i) => {
+        const sx = rootNode.x;
+        const sy = rootNode.y + nodeH + 34 + i * (nodeH + 26);
+        const midY = (rootNode.y + nodeH + sy) / 2;
+        lines.push(`<path d="M${rootNode.x + nodeW / 2} ${rootNode.y + nodeH} V${sy}" fill="none" stroke="#9f2d2d" stroke-width="2" stroke-dasharray="6,3"/>`);
+        lines.push(renderRingIconSVG(rootNode.x + nodeW / 2, midY, 6.5));
+        extraNodes.push({ p: sp, x: sx, y: sy, roleTag: '💍 Ehepartner' });
+      });
     }
 
     const nodeSvg = [
@@ -1045,7 +1068,100 @@
     return `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg">${lines.join('')}${nodeSvg}</svg>`;
   }
 
-  function buildFanChartSVG(rootId) {
+  function buildDescendantsSVG(rootId, isVertical) {
+    const root = getPersonById(rootId) || state.persons[0];
+    if (!root) return '<p>Keine Personen vorhanden.</p>';
+
+    const nodeW = 228;
+    const nodeH = 62;
+    const gapX = 28;
+    const gapY = 64;
+    const maxDepth = 4;
+
+    const visited = new Set([root.id]);
+    const genNodes = [];
+
+    function collect(person, depth) {
+      const spouses = showSpousesInTree ? getPartners(person.id).map(x => x.person) : [];
+      const kids = depth < maxDepth ? getChildren(person.id).map(x => x.person).filter(k => !visited.has(k.id)) : [];
+      kids.forEach(k => visited.add(k.id));
+      const childEntries = kids.map(k => collect(k, depth + 1));
+      return { person, spouses, children: childEntries, depth };
+    }
+
+    const tree = collect(root, 0);
+
+    function measure(entry) {
+      const spouseCount = showSpousesInTree ? entry.spouses.length : 0;
+      const ownSpan = isVertical
+        ? nodeW + spouseCount * (nodeW + 18)
+        : nodeH + spouseCount * (nodeH + 26);
+      if (!entry.children.length) return ownSpan;
+      const childrenSum = entry.children.reduce((acc, ch) => acc + measure(ch), 0) + (entry.children.length - 1) * (isVertical ? gapX : 24);
+      return Math.max(ownSpan, childrenSum);
+    }
+
+    const rootSpan = measure(tree);
+    const svgLines = [];
+    const svgNodes = [];
+
+    function layout(entry, posStart, depth) {
+      const span = measure(entry);
+      const center = posStart + span / 2;
+      const x = isVertical ? center - nodeW / 2 : 40 + depth * (nodeW + 96);
+      const y = isVertical ? 40 + depth * (nodeH + gapY + (showSpousesInTree ? 44 : 0)) : center - nodeH / 2;
+
+      svgNodes.push({ p: entry.person, x, y, isFocus: entry.person.id === root.id, roleTag: depth === 0 ? 'Stamm' : `Gen. ${depth}` });
+
+      let anchorX = x + nodeW / 2;
+      let anchorY = y + nodeH;
+
+      if (showSpousesInTree && entry.spouses.length > 0) {
+        entry.spouses.forEach((sp, idx) => {
+          const sx = isVertical ? x + (idx + 1) * (nodeW + 18) : x;
+          const sy = isVertical ? y : y + nodeH + 30 + idx * (nodeH + 24);
+          if (isVertical) {
+            svgLines.push(`<line x1="${x + nodeW}" y1="${y + nodeH / 2}" x2="${sx}" y2="${sy + nodeH / 2}" stroke="#9f2d2d" stroke-width="2" stroke-dasharray="6,3"/>`);
+            svgLines.push(renderRingIconSVG(x + nodeW + 9, y + nodeH / 2, 5.5));
+          } else {
+            svgLines.push(`<line x1="${x + nodeW / 2}" y1="${y + nodeH}" x2="${sx + nodeW / 2}" y2="${sy}" stroke="#9f2d2d" stroke-width="2" stroke-dasharray="6,3"/>`);
+            svgLines.push(renderRingIconSVG(x + nodeW / 2, y + nodeH + 15, 5.5));
+          }
+          svgNodes.push({ p: sp, x: sx, y: sy, isFocus: false, roleTag: '💍 Partner' });
+        });
+      }
+
+      if (entry.children.length > 0) {
+        const totalChSpan = entry.children.reduce((acc, ch) => acc + measure(ch), 0) + (entry.children.length - 1) * (isVertical ? gapX : 24);
+        let cursor = center - totalChSpan / 2;
+        entry.children.forEach(ch => {
+          const chSpan = measure(ch);
+          const chCenter = cursor + chSpan / 2;
+          const chX = isVertical ? chCenter - nodeW / 2 : 40 + (depth + 1) * (nodeW + 96);
+          const chY = isVertical ? 40 + (depth + 1) * (nodeH + gapY + (showSpousesInTree ? 44 : 0)) : chCenter - nodeH / 2;
+
+          if (isVertical) {
+            const midY = (anchorY + chY) / 2;
+            svgLines.push(`<path d="M${anchorX} ${anchorY} V${midY} H${chX + nodeW / 2} V${chY}" fill="none" stroke="#1e3a34" stroke-width="1.8"/>`);
+          } else {
+            const midX = (x + nodeW + chX) / 2;
+            svgLines.push(`<path d="M${x + nodeW} ${y + nodeH / 2} H${midX} V${chY + nodeH / 2} H${chX}" fill="none" stroke="#1e3a34" stroke-width="1.8"/>`);
+          }
+          layout(ch, cursor, depth + 1);
+          cursor += chSpan + (isVertical ? gapX : 24);
+        });
+      }
+    }
+
+    layout(tree, 40, 0);
+
+    const maxX = Math.max(820, ...svgNodes.map(n => n.x + nodeW + 60));
+    const maxY = Math.max(440, ...svgNodes.map(n => n.y + nodeH + 60));
+    const nodesHtml = svgNodes.map(n => renderTreeNodeSVG(n.p, n.x, n.y, nodeW, nodeH, n.isFocus, n.roleTag)).join('');
+    return `<svg width="${maxX}" height="${maxY}" viewBox="0 0 ${maxX} ${maxY}" xmlns="http://www.w3.org/2000/svg">${svgLines.join('')}${nodesHtml}</svg>`;
+  }
+
+    function buildFanChartSVG(rootId) {
     const root = getPersonById(rootId) || state.persons[0];
     if (!root) return '<p>Keine Personen vorhanden.</p>';
 
@@ -1118,8 +1234,8 @@
     document.querySelectorAll('[data-tmode]').forEach(b =>
       b.addEventListener('click', () => { treeMode = b.dataset.tmode; renderView(); })
     );
-    document.getElementById('toggleShowChildren')?.addEventListener('change', (e) => {
-      showChildrenInTree = e.target.checked;
+    document.getElementById('toggleDescendants')?.addEventListener('change', (e) => {
+      showDescendantsInTree = e.target.checked;
       renderView();
     });
     document.getElementById('toggleShowSiblings')?.addEventListener('change', (e) => {
@@ -1302,13 +1418,23 @@
 
   // ---- 7. Timeline ----
   function renderTimeline() {
+    const allIds = state.persons.map(p => p.id);
+    if (timelineSelectedIds === null) {
+      timelineSelectedIds = new Set(allIds);
+    } else {
+      // Bereinige gelöschte IDs
+      timelineSelectedIds = new Set([...timelineSelectedIds].filter(id => allIds.includes(id)));
+    }
+    const allChecked = allIds.length > 0 && timelineSelectedIds.size === allIds.length;
+
     const minY = 1860, maxY = 2030, span = maxY - minY;
     const histMarkers = state.historicalEvents.map(h => {
       const left = ((h.year - minY) / span) * 100;
       return `<div class="timeline-hist" style="left:${left}%;" title="${h.year}: ${esc(h.label)}"></div>`;
     }).join('');
 
-    const rows = state.persons.map(p => {
+    const visiblePersons = state.persons.filter(p => timelineSelectedIds.has(p.id));
+    const rows = visiblePersons.map(p => {
       const hidden = isHidden(p);
       const by = hidden ? null : (extractYear(getEvent(p, 'Geburt')?.dateStart) || minY);
       const dy = hidden ? null : (p.living ? 2026 : (extractYear(getEvent(p, 'Tod')?.dateStart) || Math.min(maxY, by + 70)));
@@ -1330,14 +1456,65 @@
       <div class="card">
         <div class="card-header">
           <h2 class="card-title">Zeitleiste (1860 – 2030)</h2>
-          <span style="font-size:12px;color:var(--text-muted);">Goldene Linien = Historische Ereignisse</span>
+          <div class="toolbar" style="margin:0;">
+            <div class="dropdown-check" id="timelineFilterDropdown">
+              <button type="button" class="btn btn-sm" id="btnTimelineDropdown">
+                Personen (${visiblePersons.length}/${allIds.length}) ▾
+              </button>
+              <div class="dropdown-check-menu">
+                <label class="dropdown-check-item select-all">
+                  <input type="checkbox" id="tlSelectAll" ${allChecked ? 'checked' : ''} />
+                  <span>alle einblenden</span>
+                </label>
+                ${state.persons.map(p => `
+                  <label class="dropdown-check-item">
+                    <input type="checkbox" class="tl-person-cb" value="${p.id}" ${timelineSelectedIds.has(p.id) ? 'checked' : ''} />
+                    <span>${esc(displayName(p))}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+            <span style="font-size:12px;color:var(--text-muted);">Goldene Linien = Historische Ereignisse</span>
+          </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
           ${state.historicalEvents.map(h => `<span class="pill pill-accent">${h.year}: ${esc(h.label)}</span>`).join('')}
         </div>
-        ${rows}
+        ${visiblePersons.length === 0 ? '<div class="alert alert-info">Keine Personen angehakt. Wähle oben im Dropdown Personen oder „alle einblenden“ aus.</div>' : rows}
       </div>
     `;
+  }
+
+  function bindTimeline() {
+    const dd = document.getElementById('timelineFilterDropdown');
+    const btn = document.getElementById('btnTimelineDropdown');
+    btn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dd?.classList.toggle('open');
+    });
+    document.addEventListener('click', (e) => {
+      if (dd && !dd.contains(e.target)) dd.classList.remove('open');
+    }, { once: true });
+
+    document.getElementById('tlSelectAll')?.addEventListener('change', (e) => {
+      if (e.target.checked) {
+        timelineSelectedIds = new Set(state.persons.map(p => p.id));
+      } else {
+        timelineSelectedIds = new Set();
+      }
+      renderView();
+      document.getElementById('timelineFilterDropdown')?.classList.add('open');
+    });
+
+    document.querySelectorAll('.tl-person-cb').forEach(cb => {
+      cb.addEventListener('change', () => {
+        if (!timelineSelectedIds) timelineSelectedIds = new Set(state.persons.map(p => p.id));
+        if (cb.checked) timelineSelectedIds.add(cb.value);
+        else timelineSelectedIds.delete(cb.value);
+        renderView();
+        document.getElementById('timelineFilterDropdown')?.classList.add('open');
+      });
+    });
   }
 
   // ---- 8. Duplicate Detection & Merge ----

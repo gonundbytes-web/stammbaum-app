@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stammbaumapp-v5';
+const CACHE_NAME = 'stammbaumapp-v6';
 const ASSETS = [
   './',
   './index.html',

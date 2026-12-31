@@ -11,6 +11,7 @@
   let focusPersonId = state.persons.find(p => p.id === 'p5')?.id || state.persons[0]?.id || null;
   let treeMode = 'horizontal'; // horizontal | vertical | fan
   let showDescendantsInTree = false; // Nachkommentafel-Switch
+  let showChildrenInTree = false;
   let showSiblingsInTree = false;
   let showSpousesInTree = false;
   let timelineSelectedIds = null; // null = alle angehakt
@@ -852,6 +853,12 @@
 
     // ---- 4. Tree View (Punkte 3, 4 & 5: vollständiger Geburtsname, Fokus per Klick, Kinder & Geschwister IM Diagramm) ----
   function renderTree() {
+    if (!Array.isArray(state.persons) || state.persons.length === 0) {
+      return '<div class="card"><div class="card-header"><h2 class="card-title">Stammbaum</h2></div><p style="color:var(--text-muted);">Keine Personen vorhanden.</p></div>';
+    }
+    if (!focusPersonId || !getPersonById(focusPersonId)) {
+      focusPersonId = state.persons[0].id;
+    }
     const focusOptions = state.persons.map(p =>
       `<option value="${p.id}" ${p.id === focusPersonId ? 'selected' : ''}>${esc(displayName(p))}</option>`
     ).join('');
@@ -1492,10 +1499,14 @@
       e.stopPropagation();
       dd?.classList.toggle('open');
     });
-    document.addEventListener('click', (e) => {
-      if (dd && !dd.contains(e.target)) dd.classList.remove('open');
-    }, { once: true });
-
+	if (window._tlDocClickHandler) {
+      document.removeEventListener('click', window._tlDocClickHandler);
+    }
+    window._tlDocClickHandler = (e) => {
+      const curDd = document.getElementById('timelineFilterDropdown');
+      if (curDd && !curDd.contains(e.target)) curDd.classList.remove('open');
+    };
+    document.addEventListener('click', window._tlDocClickHandler);
     document.getElementById('tlSelectAll')?.addEventListener('change', (e) => {
       if (e.target.checked) {
         timelineSelectedIds = new Set(state.persons.map(p => p.id));
